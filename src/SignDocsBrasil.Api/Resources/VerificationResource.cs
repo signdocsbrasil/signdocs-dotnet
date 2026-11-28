@@ -60,6 +60,15 @@ public sealed class VerificationResource
     /// the other verification methods, this endpoint is <strong>authenticated</strong>:
     /// a Bearer token is sent and the <c>verification:write</c> scope is required.
     /// It is available with <strong>production credentials only</strong>.
+    /// <para>
+    /// Set <see cref="VerifyDocumentRequest.Validate"/> to <c>true</c> to also validate each
+    /// signature against ICP-Brasil (results in <see cref="DetectedSignature.Validation"/> and
+    /// <see cref="VerifyDocumentResponse.Validation"/>). Validation is contracted separately:
+    /// tenants without it get 403, and it consumes the <c>signatureValidations</c> quota instead
+    /// of <c>verification</c>. A certificate that expired <em>after</em> signing still yields
+    /// <c>VALID</c>; only proven revocation, tampering, or a non-ICP chain yield <c>INVALID</c>;
+    /// an unreachable CRL yields <c>INDETERMINATE</c>. The response never contains signer identity.
+    /// </para>
     /// </summary>
     /// <param name="request">
     /// The document to inspect; <see cref="VerifyDocumentRequest.Content"/> must be

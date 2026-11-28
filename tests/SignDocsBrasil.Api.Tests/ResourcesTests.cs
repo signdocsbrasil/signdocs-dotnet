@@ -342,6 +342,120 @@ public class ResourcesTests : IDisposable
         Assert.True(apiRequest.Headers.Contains("Authorization"));
     }
 
+    [Fact]
+    public async Task Verification_VerifyDocument_OmitsValidationParamsWhenUnset()
+    {
+        _handler.EnqueueToken();
+        _handler.EnqueueJson(200,
+            "{\"signed\":false,\"signatureCount\":0,\"signatures\":[],\"checkedAt\":\"2024-11-15T00:00:00.000Z\"}");
+
+        await new VerificationResource(_client).VerifyDocumentAsync(
+            new VerifyDocumentRequest { Content = "JVBERi0xLjQK" });
+
+        string body = _handler.RequestBodies[1]!;
+        Assert.DoesNotContain("validate", body);
+        Assert.DoesNotContain("checkRevocation", body);
+    }
+
+    [Fact]
+    public async Task Verification_VerifyDocument_SendsValidationParamsWhenSet()
+    {
+        _handler.EnqueueToken();
+        _handler.EnqueueJson(200,
+            "{\"signed\":false,\"signatureCount\":0,\"signatures\":[],\"checkedAt\":\"2024-11-15T00:00:00.000Z\"}");
+
+        await new VerificationResource(_client).VerifyDocumentAsync(
+            new VerifyDocumentRequest { Content = "JVBERi0xLjQK", Validate = true, CheckRevocation = false });
+
+        using var doc = System.Text.Json.JsonDocument.Parse(_handler.RequestBodies[1]!);
+        Assert.True(doc.RootElement.GetProperty("validate").GetBoolean());
+        Assert.False(doc.RootElement.GetProperty("checkRevocation").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Verification_VerifyDocument_SendsOnlyValidateWhenCheckRevocationUnset()
+    {
+        _handler.EnqueueToken();
+        _handler.EnqueueJson(200,
+            "{\"signed\":false,\"signatureCount\":0,\"signatures\":[],\"checkedAt\":\"2024-11-15T00:00:00.000Z\"}");
+
+        await new VerificationResource(_client).VerifyDocumentAsync(
+            new VerifyDocumentRequest { Content = "JVBERi0xLjQK", Validate = true });
+
+        using var doc = System.Text.Json.JsonDocument.Parse(_handler.RequestBodies[1]!);
+        Assert.True(doc.RootElement.GetProperty("validate").GetBoolean());
+        Assert.False(doc.RootElement.TryGetProperty("checkRevocation", out _));
+    }
+
+    [Fact]
+    public async Task Verification_VerifyDocument_DeserializesValidation()
+    {
+        _handler.EnqueueToken();
+        _handler.EnqueueJson(200,
+            "{\"signed\":true,\"signatureCount\":1,\"signatures\":[{\"method\":\"pkcs7_signature\",\"type\":\"pkcs7\",\"subFilter\":\"adbe.pkcs7.detached\",\"confidence\":1,\"validation\":{\"status\":\"VALID\",\"reasons\":[],\"integrity\":\"VALID\",\"certificateChain\":\"ICP_BRASIL\",\"certificateValidAtSigningTime\":true,\"revocation\":\"GOOD\",\"signingTime\":\"2026-10-05T20:20:19.000Z\",\"coversWholeDocument\":false,\"hasTimestamp\":true}}],\"validation\":{\"status\":\"VALID\",\"reasons\":[],\"validSignatures\":1,\"invalidSignatures\":0,\"indeterminateSignatures\":0,\"modifiedAfterLastSignature\":false,\"revocationChecked\":true},\"checkedAt\":\"2026-11-27T22:10:00.000Z\"}");
+
+        VerifyDocumentResponse? result = await new VerificationResource(_client).VerifyDocumentAsync(
+            new VerifyDocumentRequest { Content = "JVBERi0xLjQK", Validate = true });
+
+        SignatureValidation? sv = result!.Signatures![0].Validation;
+        Assert.NotNull(sv);
+        Assert.Equal("VALID", sv!.Status);
+        Assert.Empty(sv.Reasons!);
+        Assert.Equal("VALID", sv.Integrity);
+        Assert.Equal("ICP_BRASIL", sv.CertificateChain);
+        Assert.True(sv.CertificateValidAtSigningTime);
+        Assert.Equal("GOOD", sv.Revocation);
+        Assert.Null(sv.RevokedAt);
+        Assert.Equal("2026-10-05T20:20:19.000Z", sv.SigningTime);
+        Assert.False(sv.CoversWholeDocument);
+        Assert.True(sv.HasTimestamp);
+
+        DocumentValidation? dv = result.Validation;
+        Assert.NotNull(dv);
+        Assert.Equal("VALID", dv!.Status);
+        Assert.Empty(dv.Reasons!);
+        Assert.Equal(1, dv.ValidSignatures);
+        Assert.Equal(0, dv.InvalidSignatures);
+        Assert.Equal(0, dv.IndeterminateSignatures);
+        Assert.False(dv.ModifiedAfterLastSignature);
+        Assert.True(dv.RevocationChecked);
+        Assert.Equal("2026-11-27T22:10:00.000Z", result.CheckedAt);
+    }
+
+    [Fact]
+    public async Task Verification_VerifyDocument_DeserializesRevokedAndUnknownEnumValues()
+    {
+        _handler.EnqueueToken();
+        _handler.EnqueueJson(200,
+            "{\"signed\":true,\"signatureCount\":1,\"signatures\":[{\"method\":\"pkcs7_signature\",\"type\":\"pkcs7\",\"confidence\":1,\"validation\":{\"status\":\"SOMETHING_NEW\",\"reasons\":[\"CERTIFICATE_REVOKED\",\"FUTURE_REASON\"],\"integrity\":\"VALID\",\"certificateChain\":\"ICP_BRASIL\",\"certificateValidAtSigningTime\":null,\"revocation\":\"REVOKED\",\"revokedAt\":\"2026-01-02T03:04:05.000Z\",\"signingTime\":null,\"coversWholeDocument\":true,\"hasTimestamp\":false}}],\"validation\":{\"status\":\"INVALID\",\"reasons\":[],\"validSignatures\":0,\"invalidSignatures\":1,\"indeterminateSignatures\":0,\"modifiedAfterLastSignature\":false,\"revocationChecked\":true},\"checkedAt\":\"2026-11-27T22:10:00.000Z\"}");
+
+        VerifyDocumentResponse? result = await new VerificationResource(_client).VerifyDocumentAsync(
+            new VerifyDocumentRequest { Content = "JVBERi0xLjQK", Validate = true });
+
+        SignatureValidation sv = result!.Signatures![0].Validation!;
+        Assert.Equal("SOMETHING_NEW", sv.Status);
+        Assert.Equal(new[] { "CERTIFICATE_REVOKED", "FUTURE_REASON" }, sv.Reasons);
+        Assert.Null(sv.CertificateValidAtSigningTime);
+        Assert.Null(sv.SigningTime);
+        Assert.Equal("REVOKED", sv.Revocation);
+        Assert.Equal("2026-01-02T03:04:05.000Z", sv.RevokedAt);
+        Assert.Equal(1, result.Validation!.InvalidSignatures);
+    }
+
+    [Fact]
+    public async Task Verification_VerifyDocument_OldResponseHasNoValidation()
+    {
+        _handler.EnqueueToken();
+        _handler.EnqueueJson(200, FixtureLoader.LoadResponseBody("verification-document.json"));
+
+        VerifyDocumentResponse? result = await new VerificationResource(_client).VerifyDocumentAsync(
+            new VerifyDocumentRequest { Content = "JVBERi0xLjQK..." });
+
+        Assert.True(result!.Signed);
+        Assert.Null(result.Validation);
+        Assert.Null(result.Signatures![0].Validation);
+    }
+
     // --- Evidence ---
 
     [Fact]

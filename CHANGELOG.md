@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- ICP-Brasil signature validation on `Verification.VerifyDocumentAsync(...)`
+  (`POST /v1/verify/document`): optional `Validate` and `CheckRevocation` (`bool?`) on
+  `VerifyDocumentRequest`, omitted from the request body when `null`. With `Validate = true`,
+  each `DetectedSignature` carries `Validation` (`SignatureValidation`) and
+  `VerifyDocumentResponse` carries `Validation` (`DocumentValidation`). Validation is contracted
+  separately (403 otherwise) and consumes the `signatureValidations` quota. Without the new
+  params the response is unchanged.
+
 ## [2.3.0] - 2026-11-04
 
 ### Added
