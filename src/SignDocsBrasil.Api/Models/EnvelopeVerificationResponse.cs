@@ -24,7 +24,16 @@ public record EnvelopeVerificationResponse(
     [property: JsonPropertyName("downloads")] EnvelopeVerificationDownloads? Downloads,
     [property: JsonPropertyName("createdAt")] string? CreatedAt,
     [property: JsonPropertyName("completedAt")] string? CompletedAt
-);
+)
+{
+    /// <summary>
+    /// <c>true</c> when the envelope uses signer confidentiality. The API then
+    /// omits the signer list, counts and downloads: <c>TotalSigners</c> and
+    /// <c>CompletedSessions</c> are 0, <c>Signers</c> and <c>Downloads</c> are <c>null</c>.
+    /// </summary>
+    [JsonPropertyName("signerConfidentiality")]
+    public bool? SignerConfidentiality { get; init; }
+}
 
 /// <summary>
 /// Per-signer entry within an envelope verification response. The

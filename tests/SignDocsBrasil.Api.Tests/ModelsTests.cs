@@ -392,4 +392,36 @@ public class ModelsTests
         Assert.True(pd.Retryable);
         Assert.Equal("TIMESTAMP_UNAVAILABLE", new SignDocsBrasil.Api.Errors.ServiceUnavailableException(pd).Code);
     }
+
+    [Fact]
+    public void CreateEnvelopeRequest_SignerConfidentiality_SentOnlyWhenSet()
+    {
+        var req = new CreateEnvelopeRequest { SigningMode = "PARALLEL", TotalSigners = 2 };
+        var omitted = JsonSerializer.Serialize(req, SignDocsHttpClient.JsonOptions);
+        Assert.DoesNotContain("signerConfidentiality", omitted);
+
+        // false must be sent: on an enabled tenant, omitting the field means true.
+        req.SignerConfidentiality = false;
+        var json = JsonSerializer.Serialize(req, SignDocsHttpClient.JsonOptions);
+        Assert.Contains("\"signerConfidentiality\":false", json);
+    }
+
+    [Fact]
+    public void EnvelopeResponses_ParseSignerConfidentiality()
+    {
+        var o = SignDocsHttpClient.JsonOptions;
+        Assert.True(JsonSerializer.Deserialize<Envelope>("{\"envelopeId\":\"e\",\"signerConfidentiality\":true}", o)!.SignerConfidentiality);
+        Assert.Null(JsonSerializer.Deserialize<Envelope>("{\"envelopeId\":\"e\"}", o)!.SignerConfidentiality);
+        Assert.False(JsonSerializer.Deserialize<EnvelopeDetail>("{\"envelopeId\":\"e\",\"signerConfidentiality\":false}", o)!.SignerConfidentiality);
+        Assert.True(JsonSerializer.Deserialize<VerificationDownloadsResponse>(
+            "{\"evidenceId\":\"v\",\"downloads\":{},\"signerConfidentiality\":true}", o)!.SignerConfidentiality);
+
+        // A confidential envelope omits signers, counts and downloads.
+        var v = JsonSerializer.Deserialize<EnvelopeVerificationResponse>(
+            "{\"envelopeId\":\"e\",\"status\":\"COMPLETED\",\"signingMode\":\"SEQUENTIAL\",\"signerConfidentiality\":true,\"documentHash\":\"h\",\"createdAt\":\"c\"}", o)!;
+        Assert.True(v.SignerConfidentiality);
+        Assert.Equal(0, v.TotalSigners);
+        Assert.Null(v.Signers);
+        Assert.Null(v.Downloads);
+    }
 }

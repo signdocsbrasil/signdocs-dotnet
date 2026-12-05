@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Signer confidentiality on envelopes. `SignerConfidentiality` (`bool?`) on the
+  create-envelope request: when `true`, no signer sees the identity, count or position of the
+  others; the creator still sees everything. It needs the tenant to be enabled by SignDocs
+  (otherwise `true` returns 403 `SIGNER_CONFIDENTIALITY_NOT_ENABLED`), and on an enabled tenant
+  omitting it means `true`, so send `false` to turn it off for one envelope. It is sent only when
+  set, so existing calls produce the same request as before. The field is also read on the
+  create-envelope and get-envelope responses, on public envelope verification and on evidence
+  downloads (where `finalPdf` is then always null). On the response records it is an `init`
+  property, not a constructor parameter, so existing constructor calls still compile and link.
+  On a confidential envelope, `EnvelopeVerificationResponse.TotalSigners` and `CompletedSessions`
+  are 0 and `Signers` is null, because the API omits them.
+
 ## [2.4.0] - 2026-11-27
 
 ### Added

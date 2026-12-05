@@ -65,6 +65,17 @@ public class CreateEnvelopeRequest
     public Owner? Owner { get; set; }
 
     /// <summary>
+    /// Signer confidentiality: when <c>true</c>, no signer sees the identity,
+    /// e-mail, CPF/CNPJ, count or position of the others; the creator still
+    /// sees everything. Needs the tenant enabled by SignDocs (otherwise
+    /// <c>true</c> returns 403 <c>SIGNER_CONFIDENTIALITY_NOT_ENABLED</c>). On an
+    /// enabled tenant, <c>null</c> (field omitted) means <c>true</c>: set
+    /// <c>false</c> to turn it off for this envelope.
+    /// </summary>
+    [JsonPropertyName("signerConfidentiality")]
+    public bool? SignerConfidentiality { get; set; }
+
+    /// <summary>
     /// Inline document for an envelope.
     /// </summary>
     public class EnvelopeDocument

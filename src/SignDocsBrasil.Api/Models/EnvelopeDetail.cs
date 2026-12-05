@@ -15,4 +15,12 @@ public record EnvelopeDetail(
     [property: JsonPropertyName("updatedAt")] string? UpdatedAt,
     [property: JsonPropertyName("expiresAt")] string? ExpiresAt,
     [property: JsonPropertyName("combinedSignedPdfUrl")] string? CombinedSignedPdfUrl
-);
+)
+{
+    /// <summary>
+    /// Whether the envelope uses signer confidentiality. Does not affect this
+    /// response: the creator always sees every signer.
+    /// </summary>
+    [JsonPropertyName("signerConfidentiality")]
+    public bool? SignerConfidentiality { get; init; }
+}

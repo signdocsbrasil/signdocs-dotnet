@@ -10,4 +10,11 @@ public record Envelope(
     [property: JsonPropertyName("documentHash")] string? DocumentHash,
     [property: JsonPropertyName("createdAt")] string? CreatedAt,
     [property: JsonPropertyName("expiresAt")] string? ExpiresAt
-);
+)
+{
+    /// <summary>
+    /// Effective signer-confidentiality value, resolved with the tenant default.
+    /// </summary>
+    [JsonPropertyName("signerConfidentiality")]
+    public bool? SignerConfidentiality { get; init; }
+}

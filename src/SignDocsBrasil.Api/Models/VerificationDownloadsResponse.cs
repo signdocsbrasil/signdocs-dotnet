@@ -5,7 +5,15 @@ namespace SignDocsBrasil.Api.Models;
 public record VerificationDownloadsResponse(
     [property: JsonPropertyName("evidenceId")] string? EvidenceId,
     [property: JsonPropertyName("downloads")] Downloads? Downloads
-);
+)
+{
+    /// <summary>
+    /// <c>true</c> when the evidence belongs to a signer-confidential envelope;
+    /// <c>Downloads.FinalPdf</c> is then always <c>null</c>.
+    /// </summary>
+    [JsonPropertyName("signerConfidentiality")]
+    public bool? SignerConfidentiality { get; init; }
+}
 
 /// <summary>
 /// Per-evidence download artifacts.
